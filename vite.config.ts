@@ -11,6 +11,7 @@ const entry = process.env.ENTRY === 'learn' ? 'learn.html' : 'index.html'
 
 export default defineConfig({
   base: './',
+  define: { __NETLIFY__: JSON.stringify(process.env.NETLIFY === 'true') },
   plugins: [react(), tailwindcss(), ...(single ? [viteSingleFile()] : [])],
   build: {
     target: 'es2020',

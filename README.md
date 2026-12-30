@@ -23,6 +23,11 @@ Tokens live in src/index.css (@theme).
 src/assets/photos/*.webp: free-licence Unsplash photos (Unsplash License: commercial use allowed,
 no attribution required), colour-graded to match. Swap in your own audit photos with the same file names.
 
+## Deploying on Vercel
+Vercel builds every push to `main` (project greatsupports-website). vercel.json sets the build, `/academy` and caching.
+Contact form: set the environment variable `VITE_WEB3FORMS_KEY` (access key from web3forms.com) and redeploy.
+Without it, the form opens the visitor's email app with the enquiry filled in.
+
 ## Deploying on Netlify (forms included)
 1. Push this folder to GitHub and import it in Netlify, or drag-and-drop the `dist/` folder after `npm run build`.
    netlify.toml already sets build = `npm run build`, publish = `dist`.

@@ -18,6 +18,7 @@ const PHOTO: Record<string, string> = {
 }
 
 const ACADEMY_URL = import.meta.env.VITE_ACADEMY_URL || 'learn.html'
+const WEB3FORMS_KEY = import.meta.env.VITE_WEB3FORMS_KEY || ''
 
 const NAV = [
   { href: '#services', label: 'Services' },
@@ -407,23 +408,44 @@ function Sectors() {
 /* ---------- enquiry ---------- */
 function Enquiry() {
   const [service, setService] = useState(pendingService)
-  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
+  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error' | 'mail'>('idle')
   useEffect(() => {
     const on = (e: Event) => setService((e as CustomEvent<string>).detail)
     window.addEventListener('gs:service', on)
     return () => window.removeEventListener('gs:service', on)
   }, [])
-  // Netlify Forms: AJAX POST (urlencoded) to "/" with form-name. The static twin in index.html lets Netlify detect the form at deploy.
+  // Where an enquiry goes, in order:
+  // 1. VITE_WEB3FORMS_KEY set: Web3Forms emails it to the address that key belongs to.
+  // 2. Built on Netlify: Netlify Forms (static twin in index.html).
+  // 3. Otherwise: open the visitor's own email app with the enquiry filled in, so nothing is lost silently.
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const form = e.currentTarget
+    const data = Object.fromEntries(new FormData(form)) as Record<string, string>
+    if (data['bot-field']) return
+    if (!WEB3FORMS_KEY && !__NETLIFY__) {
+      const body = [['Name', data.name], ['Company', data.company], ['Email', data.email], ['Phone', data.phone], ['Service', data.service || 'General enquiry']]
+        .map(([k, v]) => `${k}: ${v}`).join('\n') + `\n\n${data.message}`
+      window.location.href = `mailto:${CONTACT.email}?subject=${encodeURIComponent(`Website enquiry: ${data.name}`)}&body=${encodeURIComponent(body)}`
+      setStatus('mail')
+      return
+    }
     setStatus('sending')
     try {
-      const res = await fetch('/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams(new FormData(form) as unknown as Record<string, string>).toString(),
-      })
+      const res = WEB3FORMS_KEY
+        ? await fetch('https://api.web3forms.com/submit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              access_key: WEB3FORMS_KEY, subject: `Website enquiry: ${data.name}`, from_name: 'Great Supports website', replyto: data.email,
+              name: data.name, company: data.company, email: data.email, phone: data.phone, service: data.service || 'General enquiry', message: data.message,
+            }),
+          })
+        : await fetch('/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams(data).toString(),
+          })
       if (!res.ok) throw new Error(String(res.status))
       form.reset(); setService(''); setStatus('sent')
     } catch {
@@ -480,7 +502,7 @@ function Enquiry() {
               <label className="sm:col-span-2"><span className={lab}>Message *</span><textarea required name="message" rows={4} className={`${field} resize-none`} placeholder="Site location, buyer or standard, preferred dates" /></label>
               <div className="flex flex-col gap-5 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
                 <p role="status" className={`text-micro ${status === 'error' ? 'text-glow' : 'text-fog-mute'}`}>
-                  {status === 'error' ? <>Couldn’t send just now. Please email <span className="text-fog">{CONTACT.email}</span> or call <span className="text-fog">{CONTACT.phone}</span>.</> : 'We reply to every enquiry personally.'}
+                  {status === 'error' ? <>Couldn’t send just now. Please email <span className="text-fog">{CONTACT.email}</span> or call <span className="text-fog">{CONTACT.phone}</span>.</> : status === 'mail' ? <>Your email app should open with the enquiry filled in. Press send there, or write to <span className="text-fog">{CONTACT.email}</span>.</> : 'We reply to every enquiry personally.'}
                 </p>
                 <button disabled={status === 'sending'} className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-pill px-6 text-[14px] font-medium text-pill-ink transition hover:bg-fog disabled:opacity-60">{status === 'sending' ? 'Sending…' : <>Send enquiry <ArrowRight className="h-4 w-4" /></>}</button>
               </div>
